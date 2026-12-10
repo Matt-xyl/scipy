@@ -1766,7 +1766,8 @@ def pdist(X, metric='euclidean', *, out=None, **kwargs):
     ----------
     X : array_like
         An m by n array of m original observations in an
-        n-dimensional space.
+        n-dimensional space. Hamming distance also accepts NumPy string and
+        object arrays, comparing corresponding entries for equality.
     metric : str or function, optional
         The distance metric to use. The distance function can
         be 'braycurtis', 'canberra', 'chebyshev', 'cityblock',
@@ -2034,10 +2035,28 @@ def pdist(X, metric='euclidean', *, out=None, **kwargs):
     # between all pairs of vectors in X using the distance metric 'abc' but
     # with a more succinct, verifiable, but less efficient implementation.
 
-    X = _asarray(X)
+    categorical = False
+    try:
+        X = _asarray(X)
+    except TypeError:
+        # Hamming only needs equality; string and object arrays have no
+        # Array API namespace and cannot use the numeric distance kernel.
+        name = metric.lower() if isinstance(metric, str) else None
+        if metric is not hamming and name not in _METRICS['hamming'].aka:
+            raise
+        if is_array_api_obj(X) and not is_numpy_array(X):
+            raise
+        _validate_array_cls(type(X))
+        X = np.asarray(X)
+        if X.dtype.kind not in 'SUTO':
+            raise
+        categorical = True
     if X.ndim != 2:
         raise ValueError('A 2-dimensional array must be passed. '
                          f'(Shape was {X.shape}).')
+
+    if categorical:
+        return _pdist_callable(X, metric=hamming, out=out, **kwargs)
 
     n = X.shape[0]
     return xpx.lazy_apply(_np_pdist, X, out,

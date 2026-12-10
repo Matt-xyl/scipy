@@ -775,6 +775,22 @@ class TestPdist:
                               'int': [np.float32, np.float64],
                               'float32': [np.float64]}
 
+    @pytest.mark.parametrize("metric", ["hamming", "matching", hamming])
+    @pytest.mark.parametrize("dtype", ["U1", "S1", object])
+    def test_pdist_hamming_categories(self, metric, dtype):
+        rows = np.array([list("hello"), list("world"), list("hallo")], dtype=dtype)
+        # Compare letters in the same column; only one of hello/world matches.
+        out = np.empty(3)
+        assert pdist(rows, metric, out=out) is out
+        np.testing.assert_allclose(out, [4/5, 1/5, 4/5])
+        weights = np.array([1, 2, 3, 4, 5])
+        np.testing.assert_allclose(pdist(rows, metric, w=weights),
+                                   [11/15, 2/15, 11/15])
+
+    def test_pdist_hamming_mixed_categories(self):
+        rows = np.array([['01', 1, 'a'], ['1', '1', 'a']], dtype=object)
+        np.testing.assert_allclose(pdist(rows, 'hamming'), [2/3])
+
     def test_pdist_extra_args(self, metric):
         # Tests that args and kwargs are correctly handled
         X1 = [[1., 2.], [1.2, 2.3], [2.2, 2.3]]
